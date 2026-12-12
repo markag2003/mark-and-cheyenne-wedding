@@ -336,7 +336,7 @@ article{padding:28px 24px !important}
   });
   tick(); setInterval(tick, 1000);
 
-  // RSVP (shows a thank-you; responses are not sent anywhere yet)
+  // RSVP: emailed to the couple through FormSubmit (formsubmit.co)
   var attending = '';
   var yes = document.getElementById('rsvp-accept'), no = document.getElementById('rsvp-decline');
   function paint() {
@@ -351,14 +351,45 @@ article{padding:28px 24px !important}
   yes.addEventListener('click', function () { attending = 'yes'; paint(); });
   no.addEventListener('click', function () { attending = 'no'; paint(); });
   paint();
-  document.getElementById('rsvp-form').addEventListener('submit', function (e) {
+  var form = document.getElementById('rsvp-form');
+  var sendBtn = form.querySelector('button[type="submit"]');
+  var err = document.createElement('p');
+  err.hidden = true; err.setAttribute('role', 'alert');
+  err.style.cssText = 'margin:0;color:#8A2E2E;font-size:15px';
+  sendBtn.parentNode.insertBefore(err, sendBtn);
+  function val(id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; }
+  form.addEventListener('submit', function (e) {
     e.preventDefault();
-    var first = (document.getElementById('rsvp-name').value || '').trim().split(' ')[0];
-    var declined = attending === 'no';
-    document.getElementById('thanks-title').textContent = declined ? 'We\u2019ll miss you' + (first ? ', ' + first : '') : 'Thank you' + (first ? ', ' + first : '') + '!';
-    document.getElementById('thanks-body').textContent = declined ? 'Thank you for letting us know. You\u2019ll be with us in spirit.' : 'Your RSVP has been received. We can\u2019t wait to celebrate with you.';
-    document.getElementById('rsvp-form-wrap').hidden = true;
-    document.getElementById('rsvp-thanks').hidden = false;
+    err.hidden = true;
+    if (!attending) { err.textContent = 'Please choose Accept or Decline.'; err.hidden = false; return; }
+    var name = val('rsvp-name'), first = name.split(' ')[0], declined = attending === 'no';
+    var data = {
+      _subject: 'Wedding RSVP: ' + name + (declined ? ' (declines)' : ' (accepts)'),
+      _cc: 'cheyennetichich@gmail.com,chark4eva@gmail.com',
+      _template: 'table', _captcha: 'false',
+      Name: name, Email: val('rsvp-email'),
+      Attending: declined ? 'Declines' : 'Accepts',
+      Guests: declined ? '0' : val('rsvp-guests'),
+      'Dietary needs': declined ? '' : val('rsvp-diet'),
+      Note: val('rsvp-note')
+    };
+    sendBtn.disabled = true; sendBtn.textContent = 'Sending…';
+    fetch('https://formsubmit.co/ajax/markag2003@gmail.com', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify(data)
+    }).then(function (r) { return r.json().then(function (j) { if (!r.ok || String(j.success) !== 'true') throw new Error(j.message || 'failed'); }); })
+      .then(function () {
+        document.getElementById('thanks-title').textContent = declined ? 'We’ll miss you' + (first ? ', ' + first : '') : 'Thank you' + (first ? ', ' + first : '') + '!';
+        document.getElementById('thanks-body').textContent = declined ? 'Thank you for letting us know. You’ll be with us in spirit.' : 'Your RSVP has been received. We can’t wait to celebrate with you.';
+        document.getElementById('rsvp-form-wrap').hidden = true;
+        document.getElementById('rsvp-thanks').hidden = false;
+      })
+      .catch(function () {
+        err.innerHTML = 'Sorry, your RSVP didn’t send. Please try again, or email us at <a href="mailto:markag2003@gmail.com?cc=cheyennetichich@gmail.com,chark4eva@gmail.com&amp;subject=Wedding%20RSVP">markag2003@gmail.com</a>.';
+        err.hidden = false;
+      })
+      .then(function () { sendBtn.disabled = false; sendBtn.textContent = 'Send RSVP'; });
   });
   document.getElementById('rsvp-reset').addEventListener('click', function () {
     document.getElementById('rsvp-form-wrap').hidden = false;
